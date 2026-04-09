@@ -1,0 +1,179 @@
+EcclesiaOS — Relatório de Status & Próximos Passos
+✅ O QUE FOI ENTREGUE
+1. Monorepo Completo
+ecclesia-os/
+├── apps/api/          → NestJS backend (rodando)
+├── apps/web/          → Next.js 15 frontend (rodando)
+├── packages/types/    → TypeScript types compartilhados
+└── infra/             → Docker Compose (para produção futura)
+2. Backend (NestJS) — 100% Funcional
+Módulo	Status	Endpoints
+Auth	✅	POST /api/auth/login, POST /api/auth/register, POST /api/auth/refresh
+Multi-tenant	✅	tenantId em toda query, isolamento total via @TenantId()
+RBAC	✅	Roles: admin, leader, member + @Roles() guard
+People CRM	✅	CRUD completo, Tags, Notes, Timeline, busca, paginação
+Groups	✅	CRUD, add/remove members, contagem, listagem com detalhes
+Services	✅	CRUD service types, service plans, volunteer assignments, publish
+3. Banco de Dados (SQLite) — 100% Funcional
+Entidade	Registros
+Tenant	1 (igreja-modelo)
+User	1 (admin@igrejamodelo.com)
+Membership	1 (admin)
+Tags	5 (Novo Visitante, Membro Ativo, Líder, Voluntário, Conselheiro)
+People	5 (João, Maria, Pedro, Ana, Carlos)
+Groups	1 (Grupo Jovens Luz com 3 membros)
+Service Types	4 (Culto Domingo Manhã, Noite, Quarta, Ensaio)
+Service Plans	1 (próximo domingo, 3 voluntários alocados)
+4. Frontend (Next.js 15) — 100% Funcional
+Página	Status	Features
+Login	✅	Form completo, validação, JWT store, redirect
+Dashboard	✅	Stats reais da API, sidebar, logout
+Pessoas	✅	Listagem, busca, tabela com status badges
+Grupos	✅	Cards com contagem de membros
+Cultos	✅	Lista com status, data, nome do serviço
+5. Infra — Configurada
+SQLite para desenvolvimento (zero configuração)
+PostgreSQL + Redis via Docker (pronto para quando migrar)
+Prisma ORM com schema de 16 entidades
+🔜 PRÓXIMOS PASSOS — Detalhado por Sprint
+Sprint 2 — Formulários de Criação/Edição
+Objetivo: Permitir criar e editar dados pela UI, não só visualizar.
+
+2.1 Formulário de Nova Pessoa
+Arquivos a criar:
+  src/app/people/new/page.tsx       → Formulário de criação
+  src/app/people/[id]/page.tsx      → Detalhe + edição
+  src/app/people/[id]/edit/page.tsx → Formulário de edição
+
+Campos do formulário:
+  - firstName* (texto)
+  - lastName* (texto)
+  - email (email)
+  - phone (tel)
+  - status (select: visitor, attender, member, inactive)
+  - gender (select: male, female, other)
+  - dateOfBirth (date)
+  - maritalStatus (select: single, married, divorced, widowed)
+  - tagIds (multi-select)
+
+Validação: Zod no client + class-validator já existe no server
+Integração: POST/PUT para /api/people
+Feedback: Toast de sucesso/erro, redirect para /people
+2.2 Formulário de Novo Grupo
+Arquivos a criar:
+  src/app/groups/new/page.tsx
+
+Campos:
+  - name* (texto)
+  - description (textarea)
+  - type (select: cell, class, ministry, committee)
+  - meetingDay (select: monday-sunday)
+  - meetingTime (time)
+  - leaderId (select de pessoas existentes)
+  - capacity (number)
+
+Extra: Modal para adicionar membros após criação
+2.3 Formulário de Novo Culto
+Arquivos a criar:
+  src/app/services/new/page.tsx
+
+Campos:
+  - serviceId* (select de tipos existentes)
+  - date* (datetime)
+  - notes (textarea)
+
+Após criar: tela de atribuir voluntários
+  - personId (select)
+  - role (texto livre: "Louvor", "Som", "Recepção")
+  - Botão "Adicionar" → lista de voluntários alocados
+  - Botão "Publicar" → PATCH /api/services/:id/publish
+2.4 Componentes UI Reutilizáveis
+src/components/ui/select.tsx
+src/components/ui/textarea.tsx
+src/components/ui/dialog.tsx       → Modal
+src/components/ui/form.tsx         → Wrapper com React Hook Form
+src/components/ui/toast.tsx        → Feedback visual
+2.5 Biblioteca adicional necessária
+npm install react-hook-form @hookform/resolvers zod
+Sprint 3 — Detalhes de Pessoa + Timeline
+Objetivo: Visão 360° da pessoa com histórico completo.
+
+Arquivo: src/app/people/[id]/page.tsx
+
+Layout:
+┌──────────────────────────────────────┐
+│ ← Voltar   João Silva                │
+├──────────┬───────────────────────────┤
+│ Foto     │ Dados Pessoais            │
+│ Status   │ Email, Telefone, Endereço │
+│ Tags     │ [editar]                  │
+│          │                           │
+├──────────┴───────────────────────────┤
+│ [Grupos] [Notas] [Timeline] [Escalas]│
+│                                      │
+│ Grupos: Jovens Luz (Líder)           │
+│                                      │
+│ Notas:                               │
+│ 📝 Primeira conversa - 01/04         │
+│   "Pessoa muito engajada..."         │
+│                                      │
+│ Timeline:                            │
+│ 🕐 Hoje — atribuído ao culto         │
+│ 🕐 Ontem — entrou no grupo           │
+│ 🕐 2 dias — tag adicionada           │
+└──────────────────────────────────────┘
+APIs usadas:
+
+GET /api/people/:id (dados + tags + grupos + notas + timeline)
+POST /api/people/:id/notes (criar nota)
+POST /api/people/:id/tags (adicionar tag)
+Sprint 4 — Melhorias de UX
+Item	Descrição
+Loading states	Skeletons em tabelas e cards
+Empty states	Ilustração + CTA quando sem dados
+Confirmações	Modal “Tem certeza?” antes de deletar
+Toast notifications	Feedback visual para todas as ações
+Header com user	Avatar + nome + dropdown no topo
+Página de perfil	/profile para editar próprio usuário
+Tratamento de erros	Página 404, 500, erro de rede
+Sprint 5 — Migração para PostgreSQL + Docker
+Quando: Quando o sistema estiver estável e pronto para produção.
+
+1. Alterar .env da API:
+   DATABASE_URL="postgresql://ecclesia:ecclesia_pass@localhost:5432/ecclesia_dev"
+
+2. Rodar Prisma migrate:
+   pnpm docker:up        # Sobe PostgreSQL
+   npx prisma migrate deploy
+
+3. Gerar Prisma Client novamente:
+   npx prisma generate
+
+4. Mudar campos JSON de String para Json (reverter alteração SQLite)
+
+5. Habilitar BullMQ (Redis para filas):
+   Descomentar BullModule no app.module.ts
+Fase 2 — Módulos Novos (Médio Prazo)
+Módulo	Funcionalidade
+Eventos	CRUD + inscrições + check-in QR code
+Financeiro	Doações + recibos + relatórios
+Comunicação	Campanhas de email/SMS + segmentação
+Pastoreio	Pipeline de follow-up + casos pastorais
+Dashboard Analytics	Gráficos, KPIs visuais, alertas
+Fase 3 — IA + Automação (Longo Prazo)
+Feature	Descrição
+IA: Escala inteligente	Sugere voluntários baseado em histórico
+Health Score	Score 0-100 de engajamento por pessoa
+Workflows visuais	Motor IFTTT-like para automações
+Follow-up prioritário	Lista de quem precisa de atenção
+📋 Recomendação: Por onde começar agora
+Ordem de execução sugerida:
+
+Instalar React Hook Form + Zod (npm install react-hook-form @hookform/resolvers zod)
+Criar formulário de nova pessoa (/people/new) — é o fluxo mais usado
+Criar página de detalhes (/people/[id]) — para ver tudo sobre uma pessoa
+Criar formulários de grupo e culto — seguindo o mesmo padrão
+Adicionar toasts e loading states — polir a UX
+Migrar para PostgreSQL — quando estiver pronto para produção
+Quer que eu implemente algum desses passos agora?
+
