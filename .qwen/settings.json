@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node *)",
+      "Bash(npm install *)",
+      "Bash(pnpm *)",
+      "Bash(npx *)",
+      "Bash(findstr *)",
+      "Bash(taskkill *)",
+      "Bash(timeout *)",
+      "Bash(type *)",
+      "Bash(docker compose up *)",
+      "Bash(powershell *)",
+      "Bash(curl *)",
+      "Bash(netstat *)",
+      "Bash(dir *)",
+      "Bash(rmdir *)",
+      "Bash(move *)",
+      "Bash(cd *)",
+      "Bash(del *)",
+      "Bash(mkdir *)",
+      "Bash(npm init *)"
+    ]
+  },
+  "$version": 3
+}

@@ -1,0 +1,283 @@
+// EcclesiaOS — MVP Schema
+// Multi-tenant Church Management System
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// ==========================================
+// TENANT & AUTH
+// ==========================================
+
+model Tenant {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String   @unique
+  email       String?
+  phone       String?
+  plan        String   @default("free") // free | basic | pro
+  settings    String?    @default("{}")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  memberships Membership[]
+  people      Person[]
+  groups      Group[]
+  services    Service[]
+  tags        Tag[]
+  notes       Note[]
+  timeline    TimelineEvent[]
+  servicePlans ServicePlan[]
+  volunteerAssignments VolunteerAssignment[]
+
+  @@map("tenants")
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  isActive     Boolean   @default(true)
+  lastLogin    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  memberships  Membership[]
+
+  @@map("users")
+}
+
+model Membership {
+  id        String   @id @default(uuid())
+  userId    String
+  tenantId  String
+  role      String   @default("member") // admin | leader | member
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tenantId])
+  @@index([userId])
+  @@index([tenantId])
+  @@map("memberships")
+}
+
+// ==========================================
+// PEOPLE
+// ==========================================
+
+model Person {
+  id            String    @id @default(uuid())
+  tenantId      String
+  firstName     String
+  lastName      String
+  email         String?
+  phone         String?
+  address       String?     @default("{}")
+  dateOfBirth   DateTime?
+  gender        String?   // male | female | other
+  maritalStatus String?   // single | married | divorced | widowed
+  status        String    @default("visitor") // visitor | attender | member | inactive
+  type          String    @default("person") // person | child
+  avatarUrl     String?
+  customFields  String?     @default("{}")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  tenant        Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tags          PersonTag[]
+  notes         Note[]
+  timeline      TimelineEvent[]
+  groupMembers  GroupMember[]
+  assignments   VolunteerAssignment[]
+
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([tenantId, email])
+  @@map("people")
+}
+
+model Tag {
+  id        String   @id @default(uuid())
+  tenantId  String
+  name      String
+  color     String   @default("#6366f1")
+  createdAt DateTime @default(now())
+
+  tenant    Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  people    PersonTag[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+  @@map("tags")
+}
+
+model PersonTag {
+  id       String   @id @default(uuid())
+  personId String
+  tagId    String
+  createdAt DateTime @default(now())
+
+  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+  tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([personId, tagId])
+  @@index([personId])
+  @@index([tagId])
+  @@map("person_tags")
+}
+
+model Note {
+  id        String   @id @default(uuid())
+  tenantId  String
+  personId  String
+  authorId  String // userId — não tem relação FK direta no MVP
+  type      String   @default("general") // pastoral | general | counseling
+  title     String?
+  content   String
+  isPrivate Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  person Person  @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([personId])
+  @@index([tenantId, personId])
+  @@map("notes")
+}
+
+model TimelineEvent {
+  id        String   @id @default(uuid())
+  tenantId  String
+  personId  String
+  type      String   // tag_added | group_joined | service_assigned | note_created | status_changed
+  payload   String?    @default("{}")
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([personId])
+  @@index([tenantId, personId, createdAt])
+  @@map("timeline_events")
+}
+
+// ==========================================
+// GROUPS
+// ==========================================
+
+model Group {
+  id           String        @id @default(uuid())
+  tenantId     String
+  leaderId     String?
+  name         String
+  description  String?
+  type         String        @default("cell") // cell | class | ministry | committee
+  meetingDay   String?       // monday | tuesday | ...
+  meetingTime  String?       // HH:mm
+  meetingAddress String?       @default("{}")
+  capacity     Int?
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  members      GroupMember[]
+
+  @@index([tenantId])
+  @@index([tenantId, isActive])
+  @@map("groups")
+}
+
+model GroupMember {
+  id       String   @id @default(uuid())
+  groupId  String
+  personId String
+  role     String   @default("member") // leader | co_leader | member | guest
+  joinedAt DateTime @default(now())
+  leftAt   DateTime?
+
+  group  Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, personId])
+  @@index([groupId])
+  @@index([personId])
+  @@map("group_members")
+}
+
+// ==========================================
+// SERVICES & VOLUNTEERS
+// ==========================================
+
+model Service {
+  id          String   @id @default(uuid())
+  tenantId    String
+  name        String   // e.g., "Culto Domingo Manhã"
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plans       ServicePlan[]
+
+  @@index([tenantId])
+  @@map("services")
+}
+
+model ServicePlan {
+  id          String   @id @default(uuid())
+  tenantId    String
+  serviceId   String
+  date        DateTime
+  notes       String?
+  status      String   @default("draft") // draft | scheduled | published | completed | cancelled
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  service     Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  assignments VolunteerAssignment[]
+
+  @@index([tenantId])
+  @@index([serviceId])
+  @@index([date])
+  @@index([tenantId, date])
+  @@map("service_plans")
+}
+
+model VolunteerAssignment {
+  id            String   @id @default(uuid())
+  tenantId      String
+  servicePlanId String
+  personId      String
+  role          String   // e.g., "Louvor", "Som", "Recepção"
+  status        String   @default("assigned") // assigned | confirmed | declined | completed | no_show
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  servicePlan ServicePlan @relation(fields: [servicePlanId], references: [id], onDelete: Cascade)
+  person      Person      @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@unique([servicePlanId, personId, role])
+  @@index([tenantId])
+  @@index([servicePlanId])
+  @@index([personId])
+  @@map("volunteer_assignments")
+}

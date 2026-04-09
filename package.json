@@ -1,0 +1,23 @@
+{
+  "name": "ecclesia-os",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "dev:api": "pnpm --filter @ecclesia/api dev",
+    "dev:web": "pnpm --filter @ecclesia/web dev",
+    "build": "pnpm -r build",
+    "build:api": "pnpm --filter @ecclesia/api build",
+    "build:web": "pnpm --filter @ecclesia/web build",
+    "lint": "pnpm -r lint",
+    "db:generate": "pnpm --filter @ecclesia/api prisma generate",
+    "db:push": "pnpm --filter @ecclesia/api prisma db push",
+    "db:migrate": "pnpm --filter @ecclesia/api prisma migrate dev",
+    "db:seed": "pnpm --filter @ecclesia/api prisma db seed",
+    "docker:up": "docker compose -f infra/docker-compose.yml up -d",
+    "docker:down": "docker compose -f infra/docker-compose.yml down"
+  },
+  "devDependencies": {
+    "turbo": "^2.3.0"
+  },
+  "packageManager": "pnpm@9.15.0"
+}
